@@ -39,17 +39,28 @@ if [ -z "${SPRING_DATASOURCE_PASSWORD:-}" ]; then
   exit 1
 fi
 
-# N-02: 控制库账号也必须显式注入，否则 application.yml 的默认 root/root 会静默生效。
-for var in MYSQL_URL MYSQL_USERNAME MYSQL_PASSWORD; do
-  eval value=\${$var:-}
-  if [ -z "$value" ]; then
-    echo "[start][ERROR] 缺少必填环境变量 $var（控制库地址/账号必须显式注入）。" >&2
+# N-02: 控制库账号必须显式注入。路线 A（MySQL）校验 MYSQL_*；
+# 路线 B（CONTROL_DB_TYPE=db2）控制库在 AS400，改用 SPRING_DATASOURCE_* 校验（见上方），
+# 不应再要求 MYSQL_*，否则"完全没有 MySQL"的正式环境无法启动。
+CONTROL_DB_TYPE="${CONTROL_DB_TYPE:-mysql}"
+if [ "$CONTROL_DB_TYPE" != "db2" ] && [ "$CONTROL_DB_TYPE" != "DB2" ]; then
+  for var in MYSQL_URL MYSQL_USERNAME MYSQL_PASSWORD; do
+    eval value=\${$var:-}
+    if [ -z "$value" ]; then
+      echo "[start][ERROR] 缺少必填环境变量 $var（路线 A 控制库地址/账号必须显式注入）。" >&2
+      exit 1
+    fi
+  done
+  if [ "$MYSQL_PASSWORD" = "root" ]; then
+    echo "[start][ERROR] MYSQL_PASSWORD 不允许为默认值 root，请使用专用账号。" >&2
     exit 1
   fi
-done
-if [ "$MYSQL_PASSWORD" = "root" ]; then
-  echo "[start][ERROR] MYSQL_PASSWORD 不允许为默认值 root，请使用专用账号。" >&2
-  exit 1
+else
+  if [ -z "${AS400_HOST:-}" ]; then
+    echo "[start][ERROR] 路线 B 控制库在 AS400，必须设置 AS400_HOST。" >&2
+    exit 1
+  fi
+  echo "[start] 控制库方言=db2（AS400），跳过 MYSQL_* 校验"
 fi
 
 # 2.1) 生产模式固定值：模拟账号体系必须在生产关闭。

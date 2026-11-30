@@ -1,0 +1,42 @@
+/* ============================================================
+   iOpsDesk 正式环境变量模板（CL）
+   用法：按需取消注释并替换 <...>，在 CL 中执行；或 LEVEL(*JOB) +
+   SBMJOB ... CPYENVVAR(*YES)。密码不要写进任何配置文件。
+   ============================================================ */
+
+/* ---------- 所有路线必填 ---------- */
+ADDENVVAR ENVVAR(JWT_KEYS) VALUE('<kid1=b64:<base64secret>,kid2=<32字节以上原文>>') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(SPRING_DATASOURCE_USERNAME) VALUE('<AS400 用户，例如 IOPSDESK>') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(SPRING_DATASOURCE_PASSWORD) VALUE('<AS400 密码>') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(AS400_SERVERS) VALUE('US400CNA,US400CND,US400HK,US400HKD') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(AS400_DEFAULT_SERVER) VALUE('US400CND') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(AS400_SERVER_HOSTS) VALUE('US400CNA=<主机名或IP>,US400CND=<主机名或IP>,US400HK=<主机名或IP>,US400HKD=<主机名或IP>') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(CORS_ALLOWED_ORIGINS) VALUE('https://<真实前端域名>') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(DB_MIGRATION_ENABLED) VALUE('false') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(TZ) VALUE('Asia/Shanghai') LEVEL(*SYS) REPLACE(*YES)
+
+/* ---------- 路线 A：控制库仍是 MySQL（上线前/过渡） ---------- */
+ADDENVVAR ENVVAR(CONTROL_DB_TYPE) VALUE('mysql') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(MYSQL_URL) VALUE('jdbc:mysql://<MySQL主机>:3306') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(MYSQL_USERNAME) VALUE('<控制库专用账号，不要 root>') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(MYSQL_PASSWORD) VALUE('<强密码>') LEVEL(*SYS) REPLACE(*YES)
+
+/* ---------- 路线 B：控制库也在 AS400（正式环境无 MySQL） ---------- */
+/* 与上面路线 A 二选一；选路线 B 时不要设 MYSQL_* */
+ADDENVVAR ENVVAR(CONTROL_DB_TYPE) VALUE('db2') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(AS400_HOST) VALUE('<控制库所在 LPAR 主机名或IP>') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(CONTROL_DB_URL_TEMPLATE) VALUE('jdbc:as400://%s;libraries=<控制库LIB>;naming=sql;date format=iso;time format=iso;translate binary=true;prompt=false') LEVEL(*SYS) REPLACE(*YES)
+ADDENVVAR ENVVAR(AS400_URL_TEMPLATE) VALUE('jdbc:as400://%s;libraries=<业务库LIB>;naming=sql;date format=iso;time format=iso;translate binary=true;prompt=false') LEVEL(*SYS) REPLACE(*YES)
+
+/* ---------- 反向代理 / 限流（IHS 与后端同机时默认值即可） ---------- */
+ADDENVVAR ENVVAR(LOGIN_RATE_LIMIT_CLIENT_IP_SOURCE) VALUE('forwarded-header') LEVEL(*SYS) REPLACE(*YES)
+/* ADDENVVAR ENVVAR(LOGIN_RATE_LIMIT_TRUSTED_PROXIES) VALUE('<IHS的IP/CIDR>') LEVEL(*SYS) REPLACE(*YES) */
+
+/* ---------- 可选调优 ---------- */
+/* ADDENVVAR ENVVAR(APP_LOG_LEVEL) VALUE('INFO') LEVEL(*SYS) REPLACE(*YES) */
+/* ADDENVVAR ENVVAR(DB_POOL_MAX_SIZE) VALUE('5') LEVEL(*SYS) REPLACE(*YES) */   /* 4 LPAR × 该值 = QSQSRVR 连接数 */
+/* ADDENVVAR ENVVAR(JAVA_OPTS) VALUE('-Xms1g -Xmx2g') LEVEL(*SYS) REPLACE(*YES) */
+/* ADDENVVAR ENVVAR(APP_MAPPER_LOCATIONS) VALUE('file:/home/iopsdesk/config/mapper-as400/*.xml') LEVEL(*SYS) REPLACE(*YES) */
+
+/* ---------- 查看当前值 ---------- */
+/* WRKENVVAR */

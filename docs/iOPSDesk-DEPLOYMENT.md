@@ -376,7 +376,7 @@ npm run dev
 
 | 现象 | 排查方向 |
 | --- | --- |
-| `start.sh` 立即退出 | 查看标准错误：`JWT_KEYS` / `SPRING_DATASOURCE_PASSWORD` / `MYSQL_URL` / `MYSQL_USERNAME` / `MYSQL_PASSWORD` 是否设置且密码非 `root`；jar 路径是否正确。 |
+| `start.sh` 立即退出 | 查看标准错误：`JWT_KEYS` / `SPRING_DATASOURCE_PASSWORD` 必填；路线 A 还需 `MYSQL_URL/USERNAME/PASSWORD`（非 root）；路线 B（`CONTROL_DB_TYPE=db2`）改校验 `AS400_HOST`，不再要求 `MYSQL_*`；jar 路径是否正确。 |
 | `java: not found` | 确认使用 `JAVA_BIN` 绝对路径，且 5770-JV1 选项 20 已安装。 |
 | 端口 8880 被占用 | `pgrep -f iopsdesk-api-0.0.1-SNAPSHOT.jar`、`netstat` 检查残留进程，先执行 `stop.sh`。 |
 | `/actuator/health` 非 UP | 检查数据源、AS400 接口连通性、`application-ibmi.yml` 配置与迁移日志。 |
