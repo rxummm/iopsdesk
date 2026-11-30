@@ -1,0 +1,39 @@
+# IBM i 生产配置：所有敏感值由环境变量注入，或放入外部 /home/iopsdesk/config/application-ibmi.yml
+# 启动脚本 start.sh 会显式校验 JWT_KEYS / SPRING_DATASOURCE_PASSWORD
+#
+# 注意：连接池由 DataSourceConfig 手工构建，不读 spring.datasource.*，
+# 因此这里不写 datasource 配置块；池大小请用 DB_POOL_MAX_SIZE / DB_POOL_MIN_IDLE 环境变量调整，
+# 数据库地址与账号见 application.yml 的 app.mysql.* / app.as400.*。
+
+logging:
+  file:
+    path: /home/iopsdesk/logs
+  level:
+    # 生产默认 WARN：INFO 级别的请求日志量在生产会迅速吃满磁盘；
+    # 需要排查时用 APP_LOG_LEVEL=INFO 临时调高，不必改包重新发布
+    root: WARN
+    com.iopsdesk: ${APP_LOG_LEVEL:WARN}
+
+app:
+  # 生产禁止模拟账号体系：application.yml 里 fake-mode 缺省是 true，
+  # 在 ibmi profile 下必须显式关掉，否则会去读 MySQL 的 FAKE_USER 表校验密码。
+  # 设成 true 时应用会在启动自检阶段直接拒绝启动（见 ProductionConfigGuard）。
+  fake-mode: ${FAKE_MODE:false}
+  # 上线前仍走路线 A（MySQL 控制库）；等控制库数据迁到 IOPSCTL 后，
+  # 设 CONTROL_DB_TYPE=db2 即切换到路线 B，无需改 jar。
+  control:
+    db-type: ${CONTROL_DB_TYPE:mysql}
+  cookie:
+    # 通过 HTTPS + IBM HTTP Server 访问，强制 Secure
+    secure: true
+  auth:
+    rate-limit:
+      # 生产一定是 IHS 反向代理（见部署指南第 1 节）：若沿用默认的 remote-addr，
+      # 全站用户会被算成 127.0.0.1 一个来源，登录高峰会整体被 429。
+      # IHS 与本服务同机（标准部署）→ 可信代理就是回环地址；
+      # IHS 在另一台机器时用 LOGIN_RATE_LIMIT_TRUSTED_PROXIES 覆盖为它的 IP/CIDR。
+      client-ip-source: forwarded-header
+      trusted-proxies: ${LOGIN_RATE_LIMIT_TRUSTED_PROXIES:127.0.0.1/32}
+  # 生产默认加载 AS400 版 mapper；如需外部替换，设 APP_MAPPER_LOCATIONS=file:/home/iopsdesk/config/mapper-as400/*.xml
+  mybatis:
+    mapper-locations: ${APP_MAPPER_LOCATIONS:classpath*:mapper-as400/*.xml}

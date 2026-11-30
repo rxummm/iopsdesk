@@ -1,0 +1,4 @@
+# IBM i deployment scripts and SQL must keep LF line endings on Windows checkouts
+*.sh   text eol=lf
+*.conf text eol=lf
+*.sql  text eol=lf

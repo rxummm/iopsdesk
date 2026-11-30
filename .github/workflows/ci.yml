@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: Backend (mvn test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: api/pom.xml
+      # 测试不需要数据库：这些都是纯单测（MyBatis-Plus wrapper、权限求值、VO 契约）
+      - run: mvn -B -q test
+
+  web:
+    name: Frontend (check + test + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.11'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # i18n 与路由契约（menuKey / localeKey 必须存在于两个语言包）
+      - run: npm run check
+      - run: npm test
+      - run: npm run build

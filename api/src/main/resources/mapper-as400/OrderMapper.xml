@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  ============================================================
+  AS400 / Db2 for i 版 OrderMapper（上线替换包）
+  ------------------------------------------------------------
+  · namespace / id 必须与 MySQL 版完全一致，才能直接替换。
+  · 分页由 PaginationInnerInterceptor 按 DbType.DB2 追加 FETCH FIRST，
+    因此这里禁止出现 LIMIT / OFFSET。
+  · 以下写法在 Db2 for i 7.2+ 均支持：
+      COALESCE / GROUP BY / ORDER BY / 多值 VALUES INSERT
+    （IBM i 文档 "Inserting rows using the VALUES clause" 明确支持多行）。
+  · 加载方式：ibmi profile 默认 classpath*:mapper-as400/*.xml；
+    也可设 APP_MAPPER_LOCATIONS=file:/home/iopsdesk/config/mapper-as400/*.xml
+    指向外部文件，这样发版后无需重打 jar 即可替换。
+  对照说明见 docs/Mapper与SQL方言-MySQL与AS400对照替换指南-2026-11-30.md
+  ============================================================
+-->
+<mapper namespace="com.iopsdesk.module.order.mapper.OrderMapper">
+
+    <resultMap id="OrderStatsMap" type="com.iopsdesk.module.order.vo.OrderStatsVO">
+        <result property="status" column="STATUS"/>
+        <result property="count" column="CNT"/>
+        <result property="totalAmount" column="TOTAL_AMOUNT"/>
+    </resultMap>
+
+    <!-- Db2 与 MySQL 等价：COALESCE 为标准 SQL；数字列 SUM 结果类型由 DECIMAL 决定 -->
+    <select id="selectStats" resultMap="OrderStatsMap">
+        SELECT STATUS,
+               COUNT(*) AS CNT,
+               COALESCE(SUM(AMOUNT), 0) AS TOTAL_AMOUNT
+        FROM ORDERS
+        <where>
+            <if test="status != null and status != ''">
+                AND STATUS = #{status}
+            </if>
+        </where>
+        GROUP BY STATUS
+        ORDER BY STATUS
+    </select>
+
+    <!-- Db2 for i 支持多值 VALUES INSERT；每批行数由 Service 控制（默认 500） -->
+    <insert id="insertBatch">
+        INSERT INTO ORDERS (CUSTOMER_NAME, AMOUNT, STATUS, REMARK_HTML, VERSION, CREATE_TIME, UPDATE_TIME)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.customerName}, #{item.amount}, #{item.status}, #{item.remarkHtml}, 0,
+             #{item.createTime}, #{item.updateTime})
+        </foreach>
+    </insert>
+
+</mapper>

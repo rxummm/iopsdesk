@@ -1,0 +1,113 @@
+server:
+  port: 8880
+  shutdown: graceful
+
+spring:
+  application:
+    name: iopsdesk-api
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  type-aliases-package: com.iopsdesk.**.entity,com.iopsdesk.**.vo
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 30
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: iopsdesk-api
+
+logging:
+  level:
+    com.iopsdesk: INFO
+    org.springframework.security: WARN
+
+app:
+  # true = 当前阶段：用 MySQL 伪造 4 台 AS400 服务器（见 docs/MySQL模拟环境说明.md）
+  # false = 后续真实 AS400：业务库切到 jdbc:as400://，方言切 DB2
+  fake-mode: ${FAKE_MODE:true}
+  # 控制库方言开关：mysql=路线 A（上线前继续使用 MySQL 数据，默认）；
+  # db2=路线 B（控制库迁到 AS400 的 IOPSCTL）。上线切换只改 CONTROL_DB_TYPE=db2。
+  control:
+    db-type: ${CONTROL_DB_TYPE:mysql}
+    url-template: ${CONTROL_DB_URL_TEMPLATE:jdbc:as400://%s;libraries=IOPSCTL;naming=sql;date format=iso;time format=iso;translate binary=true;prompt=false}
+  mysql:
+    url: ${MYSQL_URL:jdbc:mysql://localhost:3306}
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:root}
+    control-database: ${MYSQL_CONTROL_DATABASE:iopsdeskdb}
+    params: ?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+  as400:
+    default-server: ${AS400_DEFAULT_SERVER:US400CND}
+    servers: ${AS400_SERVERS:US400CNA,US400CND,US400HK,US400HKD}
+    # 模拟阶段：server=库名。US400CND 使用 iopsdeskdb，其余使用独立库。
+    server-databases: ${AS400_SERVER_DATABASES:US400CND=iopsdeskdb,US400CNA=iopsdesk_us400cna,US400HK=iopsdesk_us400hk,US400HKD=iopsdesk_us400hkd}
+    # 每台 LPAR 的 AS400 主机名：登录时按用户选择的 server 校验 Signon。
+    # fake-mode 下不校验主机，留空即可（自动回落到 host）。
+    server-hosts: ${AS400_SERVER_HOSTS:}
+    host: ${AS400_HOST:localhost}
+    # 真实 AS400 连接串（fake-mode=false 时按 server 拼接）
+    url-template: ${AS400_URL_TEMPLATE:jdbc:as400://%s}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jwt:
+    keys: ${JWT_KEYS}
+    active-kid: ${JWT_ACTIVE_KID:}
+    access-minutes: ${JWT_ACCESS_MINUTES:30}
+    refresh-days: ${JWT_REFRESH_DAYS:7}
+  cookie:
+    # 安全默认：HTTPS 环境（生产 / IBM i）自动下发 Secure Cookie，忘记配也不会漏。
+    # 仅本地 HTTP 调试需要显式设置 COOKIE_SECURE=false（见 docs/本地启动与测试指南.md）。
+    secure: ${COOKIE_SECURE:true}
+  cors:
+    # 本地开发允许 localhost / 127.0.0.1 的任意端口（Vite 端口被占用时会自动 +1）。
+    # 生产部署务必用 CORS_ALLOWED_ORIGINS 收紧为真实域名。
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:[*],http://127.0.0.1:[*]}
+  auth:
+    rate-limit:
+      # 登录接口的 IP 限流口径（部署要求见 docs/iOPSDesk-DEPLOYMENT.md 第 6 节）。
+      # remote-addr（默认）：直连 / 本地开发，只信 TCP 来源地址，X-Forwarded-For 一律忽略。
+      # forwarded-header：反向代理部署（生产 IHS），必须同时配置 trusted-proxies，
+      #   否则启动直接失败——放行就等于允许任何客户端伪造 XFF 绕过限流。
+      client-ip-source: ${LOGIN_RATE_LIMIT_CLIENT_IP_SOURCE:remote-addr}
+      trusted-proxies: ${LOGIN_RATE_LIMIT_TRUSTED_PROXIES:}
+      # 每 IP 每窗口的登录请求上限（挡脚本洪泛；办公网 NAT 共用出口时按峰值调大）
+      max-attempts-per-ip: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS_PER_IP:60}
+      # 每 IP 每窗口的失败上限（挡密码喷洒；成功登录不计数，NAT 后多人登录不互相挤占）
+      max-failures-per-ip: ${LOGIN_RATE_LIMIT_MAX_FAILURES_PER_IP:10}
+      window-seconds: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:60}
+      # remote-addr 模式下，同一来源连续成功登录达到该次数即提示“疑似代理未配置”
+      proxy-suspect-threshold: ${LOGIN_RATE_LIMIT_PROXY_SUSPECT_THRESHOLD:10}
+  order:
+    import:
+      # 单次 Excel 导入行数上限：解析阶段整份读入内存，超限直接 400
+      max-rows: ${ORDER_IMPORT_MAX_ROWS:5000}
+  pdf:
+    font: ${PDF_FONT:fonts/WenQuanYiMicroHei.ttf}
+  error-code:
+    refresh-ms: ${ERROR_CODE_REFRESH_MS:60000}
+  migration:
+    enabled: ${DB_MIGRATION_ENABLED:true}
+  # XML mapper 方言版本：本地/MySQL 用默认，ibmi profile 切到 AS400 版（见 application-ibmi.yml）
+  mybatis:
+    mapper-locations: ${APP_MAPPER_LOCATIONS:classpath*:mapper/**/*.xml}

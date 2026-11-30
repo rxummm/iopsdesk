@@ -1,0 +1,75 @@
+# ===========================================================================
+# Service Commander (IBM i PASE 工具 `sc`) 服务定义 —— iOpsDesk API
+#
+# 部署位置（二选一）：
+#   当前用户：~/.sc/services/iopsdesk.yml
+#   全局：    /QOpenSys/etc/sc/services/iopsdesk.yml （需 *ALLOBJ）
+# 也可以直接用绝对路径引用本文件：sc start /home/iopsdesk/app/service-commander.yml
+#
+# 日常运维命令：
+#   sc start iopsdesk   # 启动服务（按 start/start_cmd 执行 start.sh）
+#   sc stop  iopsdesk   # 停止服务（按 stop/stop_cmd 执行 stop.sh，TERM 后最多等 30 秒）
+#   sc check iopsdesk   # 健康检查（端口 8880；脚本版探针为 check.sh）
+#   sc info  iopsdesk   # 查看配置
+#
+# 关于自动重启：Service Commander 自身不内置常驻监控进程，它依赖 check_alive
+# 判断存活。健康检查失败后的"自动重启"由下方注释中的监控作业（SBMJOB 循环
+# 调用 `sc start iopsdesk`，并用 check.sh 做 HTTP 200 / UP 探针）实现。
+# 注意：不要同时用 SBMJOB 直接跑 start.sh 又用 sc 管理，以免出现双实例。
+# ===========================================================================
+
+# ---------------------------------------------------------------------------
+# 逻辑描述：services 映射写法，便于其他编排工具/文档统一读取。
+# ---------------------------------------------------------------------------
+services:
+  iopsdesk:
+    name: iopsdesk
+    start: /home/iopsdesk/app/start.sh
+    stop: /home/iopsdesk/app/stop.sh
+    check: /home/iopsdesk/app/check.sh
+    cwd: /home/iopsdesk/app
+    logfile: /home/iopsdesk/logs/service-commander.log
+    # 健康检查失败自动重启：由监控作业配合 check.sh 完成
+    autorestart: true
+    health_check:
+      command: /home/iopsdesk/app/check.sh
+      interval: 30
+      timeout: 5
+      retries: 3
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: ibmi
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/home/iopsdesk/config/
+
+# ---------------------------------------------------------------------------
+# Service Commander 原生字段（sc 实际读取的就是下面这些平铺键）。
+# 把本文件复制为 ~/.sc/services/iopsdesk.yml 后，sc 会忽略上面的 services 块。
+# ---------------------------------------------------------------------------
+name: iopsdesk
+dir: /home/iopsdesk/app
+start_cmd: /home/iopsdesk/app/start.sh
+stop_cmd: /home/iopsdesk/app/stop.sh
+# check_alive 可接受端口或作业名；这里用端口 8880。
+# HTTP 内容级探针（/actuator/health 返回 UP）请调用 check.sh。
+check_alive: '8880'
+startup_wait_time: 60
+stop_wait_time: 30
+log_dir: /home/iopsdesk/logs
+batch_mode: 'false'
+environment_is_inheriting_vars: true
+environment_vars:
+  - TZ=Asia/Shanghai
+  - SPRING_PROFILES_ACTIVE=ibmi
+  - SPRING_CONFIG_ADDITIONAL_LOCATION=file:/home/iopsdesk/config/
+groups:
+  - default
+  - autostart
+
+# ---------------------------------------------------------------------------
+# 健康检查失败自动重启（Service Commander 无内置看护，需提交一个常驻监控作业）：
+#
+# SBMJOB CMD(CALL PGM(QP2SHELL2) PARM('/QOpenSys/usr/bin/sh' '-c' 'while :; do sleep 30; /home/iopsdesk/app/check.sh >/dev/null 2>&1 || /QOpenSys/pkgs/bin/sc start iopsdesk >/dev/null 2>&1; done')) JOB(IOPSDMON) JOBD(*USRPRF) JOBQ(QUSRNOMAX) CPYENVVAR(*YES) ALWMLTTHD(*YES)
+#
+# 停止监控：WRKACTJOB JOB(IOPSDMON) 后结束该作业。
+# 停用自动重启时务必先停止监控作业，否则 sc stop 之后会被立即重新拉起。
+# ---------------------------------------------------------------------------

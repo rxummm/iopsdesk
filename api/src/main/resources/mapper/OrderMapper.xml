@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.iopsdesk.module.order.mapper.OrderMapper">
+
+    <!-- 禁止在此 XML 中出现 LIMIT / OFFSET / FETCH FIRST；分页由 PaginationInnerInterceptor 追加 -->
+    <resultMap id="OrderStatsMap" type="com.iopsdesk.module.order.vo.OrderStatsVO">
+        <result property="status" column="STATUS"/>
+        <result property="count" column="CNT"/>
+        <result property="totalAmount" column="TOTAL_AMOUNT"/>
+    </resultMap>
+
+    <select id="selectStats" resultMap="OrderStatsMap">
+        SELECT STATUS,
+               COUNT(*) AS CNT,
+               COALESCE(SUM(AMOUNT), 0) AS TOTAL_AMOUNT
+        FROM ORDERS
+        <where>
+            <if test="status != null and status != ''">
+                AND STATUS = #{status}
+            </if>
+        </where>
+        GROUP BY STATUS
+        ORDER BY STATUS
+    </select>
+
+    <!-- Excel 导入：单条多值 INSERT，批大小由 Service 控制，避免超过 max_allowed_packet -->
+    <insert id="insertBatch">
+        INSERT INTO ORDERS (CUSTOMER_NAME, AMOUNT, STATUS, REMARK_HTML, VERSION, CREATE_TIME, UPDATE_TIME)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.customerName}, #{item.amount}, #{item.status}, #{item.remarkHtml}, 0,
+             #{item.createTime}, #{item.updateTime})
+        </foreach>
+    </insert>
+
+</mapper>
