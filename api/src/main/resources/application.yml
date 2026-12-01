@@ -59,15 +59,17 @@ app:
     params: ?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
   as400:
     default-server: ${AS400_DEFAULT_SERVER:US400CND}
-    servers: ${AS400_SERVERS:US400CNA,US400CND,US400HK,US400HKD}
-    # 模拟阶段：server=库名。US400CND 使用 iopsdeskdb，其余使用独立库。
+    # 4 台真实 LPAR。真实模式下每个名字都会建一个独立连接池（共 4 个业务数据源）。
+    servers: ${AS400_SERVERS:US400CND,US400CNA,US400HK,US400HKD}
+    # 仅 fake-mode 使用：逻辑 server 名 → 本地 MySQL 库名。真实模式下不读这些值。
     server-databases: ${AS400_SERVER_DATABASES:US400CND=iopsdeskdb,US400CNA=iopsdesk_us400cna,US400HK=iopsdesk_us400hk,US400HKD=iopsdesk_us400hkd}
-    # 每台 LPAR 的 AS400 主机名：登录时按用户选择的 server 校验 Signon。
-    # fake-mode 下不校验主机，留空即可（自动回落到 host）。
+    # 每台 LPAR 的 AS400 主机名：业务库 JDBC 与登录 Signon 都按它连。
+    # 真实模式（fake-mode=false）下 4 台必须全部配置，缺一个启动即失败（As400Servers.init）。
     server-hosts: ${AS400_SERVER_HOSTS:}
     host: ${AS400_HOST:localhost}
-    # 真实 AS400 连接串（fake-mode=false 时按 server 拼接）
-    url-template: ${AS400_URL_TEMPLATE:jdbc:as400://%s}
+    # 真实 AS400 连接串（fake-mode=false 时按 server 拼 hostOf(server)）。
+    # 默认值即可直接部署到 US400CND 单机：libraries 与 CRTLIB 建库名一致。
+    url-template: ${AS400_URL_TEMPLATE:jdbc:as400://%s;libraries=IOPSDESK;naming=sql;date format=iso;time format=iso;translate binary=true;prompt=false}
     username: ${SPRING_DATASOURCE_USERNAME:}
     password: ${SPRING_DATASOURCE_PASSWORD:}
   jwt:

@@ -137,6 +137,10 @@ public class DataSourceConfig {
         config.setConnectionTimeout(30_000);
         config.setIdleTimeout(600_000);
         config.setMaxLifetime(1_800_000);
+        // 4 台 LPAR 各自建池。默认值 1 会在构造时强制建连，任何一台 LPAR 临时不可达
+        // 都会让整个应用起不来；改成 -1 让连接在首次使用时建立，单台故障只影响该台请求。
+        // 健康检查仍会通过 DataSourceHealthIndicator 反映真实状态。
+        config.setInitializationFailTimeout(-1);
         return new HikariDataSource(config);
     }
 }

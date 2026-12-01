@@ -1,6 +1,5 @@
 package com.iopsdesk.config;
 
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.iopsdesk.config.datasource.As400Servers;
 import com.iopsdesk.config.datasource.ServerContextHolder;
 import com.iopsdesk.module.access.mapper.AccessApproverMapper;
@@ -17,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -52,7 +50,7 @@ class PermissionConsistencyCheckerTest {
 
     /** 指定 LPAR 查菜单时抛连接异常，模拟该库不可达。 */
     private void failOn(String server) {
-        when(menuMapper.selectList(nullable(Wrapper.class)))
+        when(menuMapper.selectList(any()))
                 .thenAnswer(invocation -> {
                     if (server.equals(ServerContextHolder.get())) {
                         throw new IllegalStateException("connection refused: " + server);

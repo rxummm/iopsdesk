@@ -35,6 +35,10 @@ public class StartupSecurityGuard {
     @Value("${app.mysql.password:}")
     private String mysqlPassword;
 
+    /** 控制库方言：db2 时控制库在 AS400，MySQL 变量完全不需要（P9） */
+    @Value("${app.control.db-type:mysql}")
+    private String controlDbType;
+
     public StartupSecurityGuard(Environment environment) {
         this.environment = environment;
     }
@@ -46,7 +50,8 @@ public class StartupSecurityGuard {
         if (prod && fakeMode) {
             throw new IllegalStateException("生产环境禁止 app.fake-mode=true，请连接真实 AS400 或显式关闭");
         }
-        if (prod) {
+        boolean controlIsDb2 = "db2".equalsIgnoreCase(controlDbType);
+        if (prod && !controlIsDb2) {
             StringBuilder problems = new StringBuilder();
             if (mysqlUrl == null || mysqlUrl.isBlank()) {
                 problems.append("MYSQL_URL 未配置；");
@@ -63,6 +68,9 @@ public class StartupSecurityGuard {
                 throw new IllegalStateException("生产控制库配置不合规：" + problems
                         + "请使用专用账号并按 ADDENVVAR LEVEL(*SYS) 注入");
             }
+        }
+        if (prod && controlIsDb2) {
+            log.info("控制库方言=db2（AS400），跳过 MYSQL_* 校验");
         }
         if (fakeMode) {
             log.warn("当前处于 fake-mode：认证使用 FAKE_USER 明文密码，仅限本地/演示环境");

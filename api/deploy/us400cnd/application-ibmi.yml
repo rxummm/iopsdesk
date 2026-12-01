@@ -1,0 +1,62 @@
+# ============================================================
+# iOpsDesk 正式环境外部配置（US400CND 版）
+# 部署到：/home/iopsdesk/config/application-ibmi.yml
+# 加载方式：start.sh 里 -Dspring.config.additional-location=file:/home/iopsdesk/config/
+# 说明：本文件覆盖 jar 内 application-ibmi.yml；带 ${...} 的值由环境变量注入
+#       （见 env.sh），敏感信息不要写进本文件。
+# ============================================================
+
+logging:
+  file:
+    path: /home/iopsdesk/logs
+  level:
+    root: WARN
+    com.iopsdesk: ${APP_LOG_LEVEL:WARN}
+
+app:
+  # 生产固定 false（start.sh 也会强制），true 会被启动自检拒绝
+  fake-mode: false
+
+  # 控制库方言：
+  #   mysql = 路线 A（控制库仍在 MySQL，仅本地/过渡期）
+  #   db2   = 路线 B（控制库在 AS400 的 IOPSDESK 库，US400CND 选它）
+  control:
+    db-type: ${CONTROL_DB_TYPE:db2}
+
+  cookie:
+    # 固定 true；必须配合 HTTPS，HTTP 下 Secure Cookie 会被丢弃导致登录回环
+    secure: true
+
+  cors:
+    # 必填：真实前端域名，不能是 localhost/127.x/*
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
+  auth:
+    token-version:
+      # 强制下线在其他节点的最大生效延迟（秒）
+      cache-seconds: ${TOKEN_VERSION_CACHE_SECONDS:10}
+    rate-limit:
+      # 反向代理后面必须 forwarded-header；IHS 与本服务同机时 trusted-proxies 保持回环
+      client-ip-source: forwarded-header
+      # 代理与后端同机用 127.0.0.1/32；异机改成代理的 IP/CIDR
+      trusted-proxies: ${LOGIN_RATE_LIMIT_TRUSTED_PROXIES:127.0.0.1/32}
+      max-attempts-per-ip: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS_PER_IP:60}
+      max-failures-per-ip: ${LOGIN_RATE_LIMIT_MAX_FAILURES_PER_IP:10}
+      window-seconds: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:60}
+
+  order:
+    import:
+      max-rows: ${ORDER_IMPORT_MAX_ROWS:5000}
+
+  notification:
+    # SSE 心跳；反向代理空闲超时必须大于此值
+    heartbeat-ms: ${NOTIFICATION_HEARTBEAT_MS:25000}
+
+  mybatis:
+    # 默认加载 jar 内 AS400 版 mapper；外部替换见 docs/Mapper与SQL方言-...md §3.2
+    mapper-locations: ${APP_MAPPER_LOCATIONS:classpath*:mapper-as400/*.xml}
+
+  migration:
+    # 生产必须为 false：应用不会自动建表，由 DBA 执行 db/ibmi/*.sql
+    # Db2 上没有 MySQL 的 GET_LOCK()，开启会让启动直接失败
+    enabled: false
